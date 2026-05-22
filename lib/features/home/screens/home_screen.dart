@@ -50,6 +50,13 @@ class HomeScreen extends StatelessWidget {
                 name: user?.name.isNotEmpty == true ? user!.name : 'Ученик',
                 progress: session.progress,
               ),
+              if (session.progress.practiceRemindersEnabled) ...[
+                const SizedBox(height: 12),
+                _PracticeReminderCard(
+                  todayXp: session.progress.todayXp,
+                  dailyGoal: session.progress.dailyGoal,
+                ),
+              ],
               const SizedBox(height: 18),
               _CurrentLevelCard(
                 levelTitle: level.title,
@@ -140,6 +147,42 @@ class HomeScreen extends StatelessWidget {
 
   void _openLesson(BuildContext context, Lesson lesson) {
     Navigator.of(context).pushNamed(AppRoutes.lesson, arguments: lesson);
+  }
+}
+
+class _PracticeReminderCard extends StatelessWidget {
+  const _PracticeReminderCard({
+    required this.todayXp,
+    required this.dailyGoal,
+  });
+
+  final int todayXp;
+  final int dailyGoal;
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = (dailyGoal - todayXp).clamp(0, dailyGoal);
+    return SectionCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          const CircleAvatar(
+            backgroundColor: Color(0xFFFFF3C4),
+            foregroundColor: Color(0xFFB77900),
+            child: Icon(Icons.notifications_active_outlined),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              remaining == 0
+                  ? 'Цель на сегодня выполнена. Отличный темп!'
+                  : 'До дневной цели осталось $remaining опыта.',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

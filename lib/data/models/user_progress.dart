@@ -16,6 +16,8 @@ class UserProgress {
     required this.quizCorrectAnswers,
     required this.quizTotalAnswers,
     required this.useDarkTheme,
+    required this.practiceRemindersEnabled,
+    required this.soundEffectsEnabled,
     this.lastStudyDate,
     this.heartRecoveryStartedAt,
   });
@@ -36,6 +38,8 @@ class UserProgress {
       quizCorrectAnswers: 0,
       quizTotalAnswers: 0,
       useDarkTheme: false,
+      practiceRemindersEnabled: true,
+      soundEffectsEnabled: true,
     );
   }
 
@@ -53,6 +57,8 @@ class UserProgress {
   final int quizCorrectAnswers;
   final int quizTotalAnswers;
   final bool useDarkTheme;
+  final bool practiceRemindersEnabled;
+  final bool soundEffectsEnabled;
   final String? lastStudyDate;
   final String? heartRecoveryStartedAt;
 
@@ -71,6 +77,8 @@ class UserProgress {
     int? quizCorrectAnswers,
     int? quizTotalAnswers,
     bool? useDarkTheme,
+    bool? practiceRemindersEnabled,
+    bool? soundEffectsEnabled,
     String? lastStudyDate,
     String? heartRecoveryStartedAt,
     bool clearHeartRecoveryStartedAt = false,
@@ -90,6 +98,9 @@ class UserProgress {
       quizCorrectAnswers: quizCorrectAnswers ?? this.quizCorrectAnswers,
       quizTotalAnswers: quizTotalAnswers ?? this.quizTotalAnswers,
       useDarkTheme: useDarkTheme ?? this.useDarkTheme,
+      practiceRemindersEnabled:
+          practiceRemindersEnabled ?? this.practiceRemindersEnabled,
+      soundEffectsEnabled: soundEffectsEnabled ?? this.soundEffectsEnabled,
       lastStudyDate: lastStudyDate ?? this.lastStudyDate,
       heartRecoveryStartedAt: clearHeartRecoveryStartedAt
           ? null
@@ -113,6 +124,8 @@ class UserProgress {
       'quizCorrectAnswers': quizCorrectAnswers,
       'quizTotalAnswers': quizTotalAnswers,
       'useDarkTheme': useDarkTheme,
+      'practiceRemindersEnabled': practiceRemindersEnabled,
+      'soundEffectsEnabled': soundEffectsEnabled,
       'lastStudyDate': lastStudyDate,
       'heartRecoveryStartedAt': heartRecoveryStartedAt,
     };
@@ -144,6 +157,9 @@ class UserProgress {
       quizCorrectAnswers: json['quizCorrectAnswers'] as int? ?? 0,
       quizTotalAnswers: json['quizTotalAnswers'] as int? ?? 0,
       useDarkTheme: json['useDarkTheme'] as bool? ?? false,
+      practiceRemindersEnabled:
+          json['practiceRemindersEnabled'] as bool? ?? true,
+      soundEffectsEnabled: json['soundEffectsEnabled'] as bool? ?? true,
       lastStudyDate: json['lastStudyDate'] as String?,
       heartRecoveryStartedAt: json['heartRecoveryStartedAt'] as String?,
     );

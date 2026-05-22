@@ -176,6 +176,12 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Future<void> _playAudio(QuizQuestion question) async {
+    if (!context.read<SessionProvider>().progress.soundEffectsEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Звуки выключены в настройках')),
+      );
+      return;
+    }
     final audioText = question.audioText;
     if (audioText == null || audioText.isEmpty) {
       return;

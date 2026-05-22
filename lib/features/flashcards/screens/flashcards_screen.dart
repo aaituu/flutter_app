@@ -52,7 +52,20 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
     return ChangeNotifierProvider.value(
       value: _cards,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Карточки')),
+        appBar: AppBar(
+          title: const Text('Карточки'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.tonalIcon(
+                key: const Key('savedFlashcardsButton'),
+                onPressed: () => _showSavedWords(context, session),
+                icon: const Icon(Icons.star, size: 18),
+                label: Text('${session.progress.favoriteWordIds.length}'),
+              ),
+            ),
+          ],
+        ),
         bottomNavigationBar: const AppBottomNav(currentIndex: 2),
         body: DecorativeBackground(
           child: Consumer<FlashcardProvider>(
@@ -88,48 +101,18 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
                                         ),
                                   ),
                                 ),
-                                FilledButton.tonalIcon(
-                                  onPressed: () =>
-                                      _showSavedWords(context, session),
-                                  icon: const Icon(Icons.star, size: 18),
-                                  label: Text(
-                                    '${session.progress.favoriteWordIds.length}',
-                                  ),
+                                Chip(
+                                  avatar: const Icon(Icons.school, size: 18),
+                                  label: Text(session.progress.selectedLevel),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 18),
-                            Dismissible(
+                            _SwipeableFlashcard(
                               key: ValueKey(word.id),
-                              direction: DismissDirection.horizontal,
-                              confirmDismiss: (direction) async {
-                                if (direction == DismissDirection.startToEnd) {
-                                  await context
-                                      .read<SessionProvider>()
-                                      .saveFavoriteWord(word.id);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Сохранено'),
-                                      ),
-                                    );
-                                  }
-                                }
-                                provider.next();
-                                return false;
-                              },
-                              background: _SwipeBackground(
-                                alignment: Alignment.centerLeft,
-                                color: AppTheme.primaryGreen,
-                                icon: Icons.star,
-                                label: 'Сохранить',
-                              ),
-                              secondaryBackground: _SwipeBackground(
-                                alignment: Alignment.centerRight,
-                                color: AppTheme.coral,
-                                icon: Icons.skip_next,
-                                label: 'Пропустить',
-                              ),
+                              onSave: () =>
+                                  _saveAndNext(context, provider, word),
+                              onSkip: provider.next,
                               child: _FlipCard(
                                 word: word,
                                 showBack: provider.showBack,
@@ -150,22 +133,11 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: PrimaryButton(
+                                    key: const Key('saveFlashcardButton'),
                                     label: 'Сохранить',
                                     icon: Icons.star_border,
-                                    onPressed: () async {
-                                      await context
-                                          .read<SessionProvider>()
-                                          .saveFavoriteWord(word.id);
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Сохранено'),
-                                          ),
-                                        );
-                                        provider.next();
-                                      }
-                                    },
+                                    onPressed: () =>
+                                        _saveAndNext(context, provider, word),
                                   ),
                                 ),
                               ],
@@ -185,6 +157,14 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
   }
 
   Future<void> _speak(String text) async {
+    if (!context.read<SessionProvider>().progress.soundEffectsEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Звуки выключены в настройках'),
+        ),
+      );
+      return;
+    }
     try {
       await _tts.stop();
       await _tts.speak(text);
@@ -196,6 +176,21 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
         const SnackBar(content: Text('Аудио недоступно на этом устройстве')),
       );
     }
+  }
+
+  Future<void> _saveAndNext(
+    BuildContext context,
+    FlashcardProvider provider,
+    VocabularyWord word,
+  ) async {
+    await context.read<SessionProvider>().saveFavoriteWord(word.id);
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Сохранено')));
+    provider.next();
   }
 
   void _showSavedWords(BuildContext context, SessionProvider session) {
@@ -213,43 +208,48 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
               ..sort((a, b) => a.english.compareTo(b.english));
 
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Мои карточки',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('Сохранено слов: ${liveSavedWords.length}'),
-                    const SizedBox(height: 14),
-                    if (liveSavedWords.isEmpty)
-                      const _SavedWordsEmpty()
-                    else
-                      Flexible(
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: liveSavedWords.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            final word = liveSavedWords[index];
-                            return _SavedWordTile(
-                              word: word,
-                              onRemove: () =>
-                                  liveSession.toggleFavoriteWord(word.id),
-                              onSpeak: () => _speak(word.english),
-                            );
-                          },
-                        ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Мои карточки',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w900),
                       ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text('Сохранено слов: ${liveSavedWords.length}'),
+                      const SizedBox(height: 14),
+                      if (liveSavedWords.isEmpty)
+                        const _SavedWordsEmpty()
+                      else
+                        Flexible(
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: liveSavedWords.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final word = liveSavedWords[index];
+                              return _SavedWordTile(
+                                word: word,
+                                onRemove: () =>
+                                    liveSession.toggleFavoriteWord(word.id),
+                                onSpeak: () => _speak(word.english),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -363,8 +363,87 @@ class _FinishedCards extends StatelessWidget {
   }
 }
 
-class _SwipeBackground extends StatelessWidget {
-  const _SwipeBackground({
+class _SwipeableFlashcard extends StatefulWidget {
+  const _SwipeableFlashcard({
+    super.key,
+    required this.child,
+    required this.onSave,
+    required this.onSkip,
+  });
+
+  final Widget child;
+  final VoidCallback onSave;
+  final VoidCallback onSkip;
+
+  @override
+  State<_SwipeableFlashcard> createState() => _SwipeableFlashcardState();
+}
+
+class _SwipeableFlashcardState extends State<_SwipeableFlashcard> {
+  double _dragX = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final saveOpacity = (_dragX / 90).clamp(0.0, 1.0);
+    final skipOpacity = (-_dragX / 90).clamp(0.0, 1.0);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: (details) {
+        setState(() {
+          _dragX = (_dragX + details.delta.dx).clamp(-120.0, 120.0);
+        });
+      },
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        final shouldSave = _dragX > 72 || velocity > 420;
+        final shouldSkip = _dragX < -72 || velocity < -420;
+        setState(() => _dragX = 0);
+        if (shouldSave) {
+          widget.onSave();
+        } else if (shouldSkip) {
+          widget.onSkip();
+        }
+      },
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: saveOpacity,
+              child: const _SwipeCue(
+                alignment: Alignment.centerLeft,
+                color: AppTheme.primaryGreen,
+                icon: Icons.star,
+                label: 'Сохранить',
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Opacity(
+              opacity: skipOpacity,
+              child: const _SwipeCue(
+                alignment: Alignment.centerRight,
+                color: AppTheme.coral,
+                icon: Icons.skip_next,
+                label: 'Пропустить',
+              ),
+            ),
+          ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            transform: Matrix4.translationValues(_dragX, 0, 0)
+              ..rotateZ(_dragX / 900),
+            child: widget.child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwipeCue extends StatelessWidget {
+  const _SwipeCue({
     required this.alignment,
     required this.color,
     required this.icon,

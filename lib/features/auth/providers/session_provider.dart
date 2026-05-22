@@ -275,6 +275,18 @@ class SessionProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updatePracticeReminders(bool enabled) async {
+    progress = progress.copyWith(practiceRemindersEnabled: enabled);
+    await _repository.saveProgress(progress);
+    notifyListeners();
+  }
+
+  Future<void> updateSoundEffects(bool enabled) async {
+    progress = progress.copyWith(soundEffectsEnabled: enabled);
+    await _repository.saveProgress(progress);
+    notifyListeners();
+  }
+
   Future<void> refillHearts() async {
     progress = progress.copyWith(
       hearts: AppConstants.maxHearts,
@@ -286,6 +298,10 @@ class SessionProvider extends ChangeNotifier {
 
   Future<bool> restoreHeartsWithGems() async {
     await applyHeartRecovery(shouldNotify: false);
+    if (progress.hearts >= AppConstants.maxHearts) {
+      notifyListeners();
+      return false;
+    }
     if (progress.gems < AppConstants.heartRefillGemCost) {
       notifyListeners();
       return false;

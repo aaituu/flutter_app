@@ -125,6 +125,12 @@ class _LessonScreenState extends State<LessonScreen> {
   }
 
   Future<void> _speak(String text) async {
+    if (!context.read<SessionProvider>().progress.soundEffectsEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Звуки выключены в настройках')),
+      );
+      return;
+    }
     try {
       await _tts.stop();
       final result = await _tts.speak(text);

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../features/auth/providers/session_provider.dart';
 
@@ -15,15 +16,16 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _practiceReminders = true;
-  bool _soundEffects = true;
-
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionProvider>();
+    final heartsAreFull = session.progress.hearts >= AppConstants.maxHearts;
+    final canRefillWithGems = !heartsAreFull &&
+        session.progress.gems >= AppConstants.heartRefillGemCost;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
+      bottomNavigationBar: const AppBottomNav(currentIndex: 4),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
         children: [
@@ -56,26 +58,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               children: [
                 SwitchListTile(
+                  key: const Key('practiceRemindersSwitch'),
                   contentPadding: EdgeInsets.zero,
-                  value: _practiceReminders,
-                  onChanged: (value) =>
-                      setState(() => _practiceReminders = value),
+                  value: session.progress.practiceRemindersEnabled,
+                  onChanged: (value) async {
+                    await session.updatePracticeReminders(value);
+                    if (!context.mounted) {
+                      return;
+                    }
+                    _showMessage(
+                      context,
+                      value ? 'Напоминания включены' : 'Напоминания выключены',
+                    );
+                  },
                   secondary: const Icon(Icons.notifications_outlined),
                   title: const Text('Напоминания о практике'),
+                  subtitle: const Text('Сохраняются локально в профиле'),
                 ),
                 SwitchListTile(
+                  key: const Key('soundEffectsSwitch'),
                   contentPadding: EdgeInsets.zero,
-                  value: _soundEffects,
-                  onChanged: (value) => setState(() => _soundEffects = value),
+                  value: session.progress.soundEffectsEnabled,
+                  onChanged: (value) async {
+                    await session.updateSoundEffects(value);
+                    if (!context.mounted) {
+                      return;
+                    }
+                    _showMessage(
+                      context,
+                      value
+                          ? 'Звуки и произношение включены'
+                          : 'Звуки и произношение выключены',
+                    );
+                  },
                   secondary: const Icon(Icons.volume_up_outlined),
                   title: const Text('Звуки'),
+                  subtitle: const Text(
+                      'Управляет произношением в уроках и карточках'),
                 ),
                 SwitchListTile(
+                  key: const Key('themeModeSwitch'),
                   contentPadding: EdgeInsets.zero,
                   value: session.progress.useDarkTheme,
-                  onChanged: session.updateThemeMode,
+                  onChanged: (value) async {
+                    await session.updateThemeMode(value);
+                    if (!context.mounted) {
+                      return;
+                    }
+                    _showMessage(
+                      context,
+                      value ? 'Тёмная тема включена' : 'Светлая тема включена',
+                    );
+                  },
                   secondary: const Icon(Icons.dark_mode_outlined),
                   title: const Text('Тёмная тема'),
+                  subtitle: const Text('Меняет тему всего приложения'),
                 ),
               ],
             ),
@@ -89,14 +126,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.favorite, color: AppTheme.coral),
                   title: const Text('Жизни'),
                   subtitle: Text(
-                    '${session.progress.hearts}/5 доступно · ${session.progress.gems} кристаллов',
+                    heartsAreFull
+                        ? '${session.progress.hearts}/5 доступно · жизни уже полные'
+                        : '${session.progress.hearts}/5 доступно · ${session.progress.gems} кристаллов',
                   ),
                   trailing: FilledButton.tonal(
-                    onPressed:
-                        session.progress.gems >= AppConstants.heartRefillGemCost
-                            ? session.restoreHeartsWithGems
-                            : null,
-                    child: const Text('Кристаллы'),
+                    key: const Key('restoreHeartsButton'),
+                    onPressed: canRefillWithGems
+                        ? () async {
+                            final restored =
+                                await session.restoreHeartsWithGems();
+                            if (!context.mounted) {
+                              return;
+                            }
+                            _showMessage(
+                              context,
+                              restored
+                                  ? 'Жизни восстановлены'
+                                  : 'Не удалось восстановить жизни',
+                            );
+                          }
+                        : null,
+                    child: Text(heartsAreFull ? 'Полные' : 'Кристаллы'),
                   ),
                 ),
                 ListTile(
@@ -106,7 +157,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: const Text('Вернуть 1 жизнь и получить 3 опыта'),
                   trailing: IconButton(
                     tooltip: 'Начать повторение',
-                    onPressed: session.completeReviewPractice,
+                    onPressed: heartsAreFull
+                        ? () => _showMessage(
+                              context,
+                              'Жизни уже полные. Повторение доступно, когда жизнь потеряна.',
+                            )
+                        : () async {
+                            await session.completeReviewPractice();
+                            if (!context.mounted) {
+                              return;
+                            }
+                            _showMessage(
+                              context,
+                              'Повторение завершено: +1 жизнь и +3 опыта',
+                            );
+                          },
                     icon: const Icon(Icons.play_arrow_rounded),
                   ),
                 ),
@@ -143,5 +208,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 }

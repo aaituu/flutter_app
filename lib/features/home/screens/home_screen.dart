@@ -128,14 +128,6 @@ class HomeScreen extends StatelessWidget {
                     onTap: () =>
                         Navigator.of(context).pushNamed(AppRoutes.progress),
                   ),
-                  FeatureTile(
-                    icon: Icons.settings_outlined,
-                    title: 'Настройки',
-                    subtitle: 'Цель, жизни, тема',
-                    color: Colors.deepPurple,
-                    onTap: () =>
-                        Navigator.of(context).pushNamed(AppRoutes.settings),
-                  ),
                 ],
               ),
             ],
